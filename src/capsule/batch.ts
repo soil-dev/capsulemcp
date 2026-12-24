@@ -66,8 +66,7 @@ export type BatchOpts = { signal?: AbortSignal };
 
 /** Per-item result shape returned to the tool caller. */
 export type BatchItemResult<TOutput> =
-  | { ok: true; result: TOutput }
-  | { ok: false; error: { status?: number; message: string } };
+  { ok: true; result: TOutput } | { ok: false; error: { status?: number; message: string } };
 
 export interface BatchSummary {
   total: number;
