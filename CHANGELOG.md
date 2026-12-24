@@ -11,6 +11,13 @@ versions adhere to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+## [2.6.0] — 2026-12-24
+
+Adds Capsule's new contact associations and additional job titles, and
+team membership, which `list_teams` had wrongly described as unavailable.
+Clears every open dependency advisory. No breaking change and no new
+environment variable. 97 tools (54 read-only), 706 tests.
+
 ### Added
 
 - **Contact associations and additional job titles** (Capsule feature of

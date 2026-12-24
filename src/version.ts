@@ -4,4 +4,4 @@
  * never disagree; mirrors `package.json` and is bumped with it at
  * release time.
  */
-export const VERSION = "2.5.0";
+export const VERSION = "2.6.0";
