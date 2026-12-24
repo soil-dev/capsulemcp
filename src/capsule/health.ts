@@ -78,12 +78,7 @@ export const HEALTH_CACHE_TTL_MS = 60_000;
  *   config_error   — unreachable: CAPSULE_API_TOKEN unset or CAPSULE_API_BASE_URL invalid
  */
 export type HealthReason =
-  | "unauthorized"
-  | "forbidden"
-  | `http_${number}`
-  | "timeout"
-  | "network_error"
-  | "config_error";
+  "unauthorized" | "forbidden" | `http_${number}` | "timeout" | "network_error" | "config_error";
 
 export interface CapsuleHealth {
   /**

@@ -11,6 +11,21 @@ versions adhere to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Security
+
+- Dependency advisories cleared: **hono** 4.13.28 and
+  **@hono/node-server** 2.2.0 (transitive via the MCP SDK; the
+  `overrides` floors are raised to match), **cross-spawn** 7.1.2
+  (transitive via the MCP SDK; the advisories are Windows-only), and
+  **vite** 8.4.6 (test tooling only, via vitest).
+
+### Changed
+
+- Dependencies to latest: `@modelcontextprotocol/sdk` 1.32.3,
+  `express-rate-limit` 8.7.6, `undici` 8.14.1, `@types/node` 26.6.12,
+  `typescript` 7.1.2, `vitest` 5.1.2, `@biomejs/biome` 2.6.12 (two
+  files reformatted, no logic change). CI: `actions/setup-node` 7.2.0.
+
 ## [2.5.0] — 2026-10-25
 
 Security release: fixes every confirmed finding of the 2026-10-07
