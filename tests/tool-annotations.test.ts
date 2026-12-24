@@ -1,7 +1,7 @@
 /**
  * Tests for MCP tool annotations inference.
  *
- * Annotations are name-inferred at registration time so all 92 tools
+ * Annotations are name-inferred at registration time so all 97 tools
  * get accurate hints without per-call-site annotation declarations.
  * These tests pin three contracts:
  *
@@ -19,7 +19,7 @@
  *      implicit-true even when `readOnlyHint: true` is also set, so
  *      we make every hint explicit and never rely on spec defaults.
  *
- *   3. Aggregate counts match the catalog: 53 read-only-and-not-
+ *   3. Aggregate counts match the catalog: 54 read-only-and-not-
  *      destructive, 8 not-read-and-destructive, 31 not-read-and-not-
  *      destructive (creates / updates / additive writes). Drift in
  *      any direction means a new tool is going to surprise users
@@ -206,9 +206,9 @@ describe("tools/list response carries inferred annotations", () => {
 
     // Aggregate counts — the catalogue invariants we want CI to defend.
     // Three mutually-exclusive buckets:
-    //   - readOnly+nondestructive (reads): 53
+    //   - readOnly+nondestructive (reads): 54
     //   - notRead+destructive (delete_*, remove_track, remove_additional_party): 8
-    //   - notRead+notDestructive (creates/updates/additive writes): 31
+    //   - notRead+notDestructive (creates/updates/additive writes): 35
     let readOnly = 0;
     let destructive = 0;
     let routineWrite = 0;
@@ -221,11 +221,11 @@ describe("tools/list response carries inferred annotations", () => {
       // The fourth combo (readOnly + destructive) is nonsensical;
       // any tool landing there means inferAnnotations regressed.
     }
-    expect(readOnly).toBe(53);
+    expect(readOnly).toBe(54);
     expect(destructive).toBe(8);
-    expect(routineWrite).toBe(31);
+    expect(routineWrite).toBe(35);
     expect(readOnly + destructive + routineWrite).toBe(result.tools.length);
-    expect(result.tools.length).toBe(92);
+    expect(result.tools.length).toBe(97);
   });
 });
 
@@ -304,10 +304,10 @@ describe("read-only tool descriptions do not advise writes as probes", () => {
     }
   });
 
-  it("list_teams points at the web UI and forbids mutation-as-probe", async () => {
+  it("list_teams points at embed=memberships and forbids mutation-as-probe", async () => {
     const { tools } = await catalog();
     const description = tools.find((t) => t.name === "list_teams")?.description ?? "";
-    expect(description).toMatch(/web UI/);
+    expect(description).toMatch(/embed='memberships'/);
     expect(description).toMatch(/Do NOT update/);
   });
 

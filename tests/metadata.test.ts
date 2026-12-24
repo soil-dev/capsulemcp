@@ -21,6 +21,31 @@ describe("listTeams", () => {
     const [url] = vi.mocked(fetch).mock.calls[0]!;
     expect(url).toContain("/teams");
     expect(result.teams).toHaveLength(1);
+    expect(url).not.toContain("embed");
+  });
+
+  it("embed=memberships reaches the wire and is not served from the plain cached list", async () => {
+    const { listTeams, listTeamsSchema } = await import("../src/tools/metadata.js");
+    mockFetch(200, { teams: [{ id: 1, name: "Sales" }] });
+    await listTeams({ page: 7 });
+    mockFetch(200, { teams: [{ id: 1, name: "Sales", memberships: [{ id: 2 }] }] });
+    const result = await listTeams({ page: 7, embed: "memberships" });
+    expect(String(vi.mocked(fetch).mock.calls.at(-1)![0])).toContain("embed=memberships");
+    expect(result.teams[0]).toHaveProperty("memberships");
+    // Capsule silently ignores this one; the schema must not.
+    expect(listTeamsSchema.safeParse({ embed: "users" }).success).toBe(false);
+  });
+});
+
+describe("listAssociationTypes", () => {
+  it("GETs the definitions path and surfaces partyAssociationDefinitions", async () => {
+    mockFetch(200, { partyAssociationDefinitions: [{ id: 1, fromName: "Director of" }] });
+    const { listAssociationTypes } = await import("../src/tools/metadata.js");
+    const result = await listAssociationTypes({});
+    expect(String(vi.mocked(fetch).mock.calls[0]![0])).toContain(
+      "/parties/associations/definitions",
+    );
+    expect(result.partyAssociationDefinitions).toHaveLength(1);
   });
 });
 

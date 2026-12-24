@@ -1139,54 +1139,36 @@ in §15 production verification.
 
 ---
 
-## 29. Team membership is NOT exposed by the v2 REST API
+## 29. Team membership is only returned with `embed=memberships`
 
-Capsule's `/teams` and `/users` endpoints surface team and user
-**identity** (id, name, timestamps, status, locale, etc.) but
-the **join** between them — which users belong to which teams —
-is not dereference-able through the REST surface from either
-side.
+`GET /teams` and `GET /teams/{id}` return team **identity** only (id,
+name, description, timestamps). Add `embed=memberships` and each team
+also carries its members:
 
-Verified live (2026-05-13) against the production tenant by
-probing five plausible shapes:
+```json
+{ "id": 1, "name": "Sales", "memberships": [
+  { "id": 2, "team": { "id": 1, "name": "Sales" },
+    "user": { "id": 3, "username": "jo", "name": "Jo", "deleted": false } }
+] }
+```
 
-| Probe | Result |
-|---|---|
-| `GET /teams` | Returns `[{id, name, description, createdAt, updatedAt}]` only |
-| `GET /teams?embed=users` | `embed=users` silently ignored; identical response shape |
-| `GET /teams/{id}` | Same fields as the list, no membership |
-| `GET /teams/{id}/users` | **404** — endpoint does not exist |
-| `GET /users/{id}` | Returns party info, locale, timezone, status — no `teams` field |
+Verified live 2026-12-24.
 
-So the team↔user relationship lives in a part of Capsule's
-data model that's only readable by the web UI. Capsule does
-*enforce* it on writes — `update_project { ownerId, teamId }`
-answers 422 "owner is not a member of the team" (see §27) — but
-that is a validation error on a real write, not a lookup: a
-request that passes the check changes a live record. **Do not
-use it to discover membership**, and never advise a model to:
-an LLM following "probe via update_project" mutates whatever
-record it picked. (The connector's `list_teams` description
-said exactly that until the 2026-10 security review; a test now
-keeps such advice out of every read-only tool.)
+**Correction.** Until then this section said membership was not exposed
+at all. The 2026-05-13 probe tried `embed=users`, which Capsule silently
+ignores like any unknown embed token, plus `GET /teams/{id}/users`
+(404) and `GET /users/{id}` (no `teams` field). The lesson: a silently
+ignored token looks the same as a missing feature, so check the
+operation's documented embed list before concluding something isn't
+exposed.
 
-**Practical effect on connectors:** the `list_teams` tool can
-list teams the API token has visibility into, and `list_users`
-can list users, but neither can describe membership. Workflows
-that need a `(owner, team)` pair compatible with Capsule's
-membership constraint must know the rosters out-of-band (web UI
-/ operator knowledge). When a write the *user asked for* fails
-with that 422, report it — the 422 is then the answer, obtained
-without a speculative write.
+Capsule *enforces* membership on writes — `update_project { ownerId,
+teamId }` answers 422 "owner is not a member of the team" (see §27).
+That is a validation error on a real write, not a lookup: **never use
+it to discover membership**, and never advise a model to.
 
 **Where in our code:** [`src/tools/metadata.ts`](src/tools/metadata.ts)
-`listTeams` wraps `GET /teams` with no embed; nothing higher-
-level is achievable without an additional Capsule API endpoint
-that doesn't currently exist. The
-[`update_project.teamId` description](src/tools/projects.ts)
-mentions the 422 path as the membership-validation shape.
-
-**No Capsule docs page mentions the missing membership surface.**
+`listTeams` accepts `embed: "memberships"`.
 
 ---
 
@@ -1502,3 +1484,37 @@ Every party row now carries an `enrichment` key (observed live
 unknown — presumably Capsule's contact-enrichment feature. The
 connector passes it through untouched. If Capsule documents it, revisit
 whether it deserves surfacing (e.g. an embed or field description).
+
+---
+
+## 36. Associations and additional job titles
+
+Announced 2026-11-16 and rolled out account by account. Both are party
+collections returned only via `embed` and written through the
+nested-collection PUT (§18). Capsule documents that much; the rest was
+verified live 2026-12-24:
+
+- **`definition`, `fromParty`, `toParty` and a title's `organisation` are
+  bare ids**, not `{id}` refs like `owner` or `team`.
+- **An association is stored once** and appears under the same row id on
+  both parties, with from/to as stored. The party being updated fills
+  the omitted end. `fromName` is the from-party's role ("Director of").
+- **`additionalJobTitles` on an organisation is a silent no-op**: 200,
+  nothing stored, and the key is absent from the response. The connector
+  turns that into an error.
+- Errors: duplicate link → 422 "these parties are already associated by
+  this association"; duplicate title at the same organisation → 422;
+  self-link → 422; unknown type → 404 "association not found"; deleting
+  a missing row → 404 "entity not found for id N".
+- `POST /parties` accepts both collections too, although the create docs
+  don't say so. The connector doesn't use this.
+- `GET /parties/{id}/people` returns only people whose main organisation
+  it is, not people linked by an association or an additional title.
+- **The type dictionary is `GET /parties/associations/definitions`**
+  (key `partyAssociationDefinitions`), found by probe. It wasn't in the
+  docs we read, so it may change.
+
+**Where in our code:** [`src/tools/parties.ts`](src/tools/parties.ts)
+(`addPartyAssociation`, `addPartyAdditionalJobTitle` and their removes),
+[`src/tools/metadata.ts`](src/tools/metadata.ts) `listAssociationTypes`.
+Verified by `scripts/wire-trace-v260.ts`.

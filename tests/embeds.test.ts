@@ -41,6 +41,9 @@ describe("per-resource allow-lists", () => {
     const { getPartySchema } = await import("../src/tools/parties.js");
     const { getProjectSchema } = await import("../src/tools/projects.js");
     expect(getPartySchema.safeParse({ id: 1, embed: "organisation,tags" }).success).toBe(true);
+    expect(
+      getPartySchema.safeParse({ id: 1, embed: "associations,additionalJobTitles" }).success,
+    ).toBe(true);
     expect(getProjectSchema.safeParse({ id: 1, embed: "party,opportunity,fields" }).success).toBe(
       true,
     );

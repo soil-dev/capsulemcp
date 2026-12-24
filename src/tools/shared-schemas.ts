@@ -136,7 +136,14 @@ export function embedParam(allowed: readonly string[]) {
  * five-token list; they are retained for continuity (Capsule tolerates
  * them, and entry rows carry `attachments` regardless).
  */
-export const PARTY_EMBEDS = ["tags", "fields", "organisation", "missingImportantFields"] as const;
+export const PARTY_EMBEDS = [
+  "tags",
+  "fields",
+  "organisation",
+  "associations",
+  "additionalJobTitles",
+  "missingImportantFields",
+] as const;
 export const OPPORTUNITY_EMBEDS = [
   "tags",
   "fields",
@@ -160,6 +167,7 @@ export const ENTRY_EMBEDS = [
   "creator",
   "activityType",
 ] as const;
+export const TEAM_EMBEDS = ["memberships"] as const;
 export const TASK_EMBEDS = ["party", "opportunity", "project", "owner", "nextTask"] as const;
 
 /**

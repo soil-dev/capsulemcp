@@ -266,6 +266,87 @@ describe("atomic child-array operations", () => {
   });
 });
 
+describe("associations and additional job titles", () => {
+  function lastPut() {
+    const [url, opts] = vi.mocked(fetch).mock.calls[0]!;
+    expect((opts as RequestInit).method).toBe("PUT");
+    return { url: String(url), body: JSON.parse((opts as RequestInit).body as string) };
+  }
+
+  it("add_party_association sends bare ids and only the end supplied", async () => {
+    mockFetch(200, { party: { id: 99 } });
+    const { addPartyAssociation } = await import("../src/tools/parties.js");
+    await addPartyAssociation({ partyId: 99, associationTypeId: 4, toPartyId: 7 });
+    const { url, body } = lastPut();
+    expect(url).toMatch(/\/parties\/99\?embed=associations$/);
+    expect(body).toEqual({ party: { associations: [{ definition: 4, toParty: 7 }] } });
+  });
+
+  it("add_party_association supports the reverse direction", async () => {
+    mockFetch(200, { party: { id: 99 } });
+    const { addPartyAssociation } = await import("../src/tools/parties.js");
+    await addPartyAssociation({ partyId: 99, associationTypeId: 4, fromPartyId: 7 });
+    expect(lastPut().body.party.associations).toEqual([{ definition: 4, fromParty: 7 }]);
+  });
+
+  it("add_party_association requires exactly one other end", async () => {
+    const { addPartyAssociationSchema: schema } = await import("../src/tools/parties.js");
+    const base = { partyId: 99, associationTypeId: 4 };
+    expect(schema.safeParse({ ...base, toPartyId: 7 }).success).toBe(true);
+    expect(schema.safeParse({ ...base, fromPartyId: 7 }).success).toBe(true);
+    expect(schema.safeParse(base).success).toBe(false);
+    expect(schema.safeParse({ ...base, toPartyId: 7, fromPartyId: 8 }).success).toBe(false);
+  });
+
+  it("remove_party_association_by_id PUTs the _delete entry with the embed", async () => {
+    mockFetch(200, { party: { id: 99, associations: [] } });
+    const { removePartyAssociationById } = await import("../src/tools/parties.js");
+    const result = await removePartyAssociationById({ partyId: 99, associationId: 5 });
+    const { url, body } = lastPut();
+    expect(url).toMatch(/\?embed=associations$/);
+    expect(body.party).toEqual({ associations: [{ id: 5, _delete: true }] });
+    expect(result).toMatchObject({ removed: true, alreadyRemoved: false, associationId: 5 });
+  });
+
+  it("add_party_additional_job_title sends title + bare organisation id", async () => {
+    mockFetch(200, { party: { id: 99, type: "person" } });
+    const { addPartyAdditionalJobTitle } = await import("../src/tools/parties.js");
+    await addPartyAdditionalJobTitle({ partyId: 99, title: "Trustee", organisationId: 7 });
+    const { url, body } = lastPut();
+    expect(url).toMatch(/\?embed=additionalJobTitles$/);
+    expect(body.party).toEqual({ additionalJobTitles: [{ title: "Trustee", organisation: 7 }] });
+  });
+
+  it("add_party_additional_job_title errors when Capsule ignored it (organisation)", async () => {
+    mockFetch(200, { party: { id: 99, type: "organisation" } });
+    const { addPartyAdditionalJobTitle } = await import("../src/tools/parties.js");
+    await expect(
+      addPartyAdditionalJobTitle({ partyId: 99, title: "Trustee", organisationId: 7 }),
+    ).rejects.toThrow(/is an organisation.*nothing was added/);
+  });
+
+  it("add_party_additional_job_title rejects a blank title", async () => {
+    const { addPartyAdditionalJobTitleSchema: schema } = await import("../src/tools/parties.js");
+    expect(schema.safeParse({ partyId: 1, title: "  ", organisationId: 2 }).success).toBe(false);
+  });
+
+  it("remove_party_additional_job_title_by_id is idempotent on 404", async () => {
+    mockFetch(404, { message: "entity not found for id 5" });
+    const { removePartyAdditionalJobTitleById } = await import("../src/tools/parties.js");
+    const result = await removePartyAdditionalJobTitleById({
+      partyId: 99,
+      additionalJobTitleId: 5,
+    });
+    expect(lastPut().body.party.additionalJobTitles).toEqual([{ id: 5, _delete: true }]);
+    expect(result).toEqual({
+      removed: true,
+      alreadyRemoved: true,
+      partyId: 99,
+      additionalJobTitleId: 5,
+    });
+  });
+});
+
 describe("createParty", () => {
   it("posts to /parties and returns the created party", async () => {
     const created = { party: { id: 99, type: "person", firstName: "Bob" } };

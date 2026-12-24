@@ -11,6 +11,23 @@ versions adhere to [Semantic Versioning](https://semver.org).
 
 ## [Unreleased]
 
+### Added
+
+- **Contact associations and additional job titles** (Capsule feature of
+  2026-11-16, rolling out per account). Party reads accept
+  `embed=associations,additionalJobTitles`. New tools:
+  `list_association_types`, `add_party_association`,
+  `remove_party_association_by_id`, `add_party_additional_job_title`,
+  `remove_party_additional_job_title_by_id`. 97 tools (54 read-only).
+- **`list_teams` accepts `embed=memberships`** to return each team's
+  members.
+
+### Fixed
+
+- `list_teams` told models that Capsule does not expose team membership.
+  It does, through `embed=memberships`; the description and
+  NOTES-ON-CAPSULE-API.md §29 are corrected.
+
 ### Security
 
 - Dependency advisories cleared: **hono** 4.13.28 and
