@@ -24,7 +24,7 @@
  *     {page:1,perPage:25} and {perPage:25,page:1} on the same key.
  *
  *   - Entries cap at MAX_ENTRIES with naïve oldest-eviction (Map
- *     iteration order = insertion order). The 16 cached endpoints
+ *     iteration order = insertion order). The 19 cached endpoints
  *     × ~few pages each fit comfortably; no LRU bookkeeping needed.
  *
  *   - Pagination interaction: each (path, page, perPage) tuple is

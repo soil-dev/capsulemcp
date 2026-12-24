@@ -45,7 +45,7 @@ export const runSavedFilterSchema = z
       .string()
       .optional()
       .describe(
-        "Comma-separated embeds. Valid tokens depend on entity — parties: tags, fields, organisation, missingImportantFields; opportunities: tags, fields, party, milestone, missingImportantFields; projects: tags, fields, party, opportunity, missingImportantFields.",
+        "Comma-separated embeds. Valid tokens depend on entity — parties: tags, fields, organisation, associations, additionalJobTitles, missingImportantFields; opportunities: tags, fields, party, milestone, missingImportantFields; projects: tags, fields, party, opportunity, missingImportantFields.",
       ),
     ...paginationFields,
   })

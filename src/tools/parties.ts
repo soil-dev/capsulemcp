@@ -467,7 +467,7 @@ export const { schema: deletePartySchema, handler: deleteParty } = defineDelete(
 // confirm requirement.
 
 /**
- * Factory for the four `remove_party_<row>_by_id` tools, which differ
+ * Factory for the `remove_party_<row>_by_id` tools, which differ
  * only by the embedded-array key and the caller-facing id field name.
  * Encodes Capsule's `{id, _delete: true}` deletion shape (the field is
  * `_delete`, NOT Rails-style `_destroy` — NOTES-ON-CAPSULE-API.md §18)
@@ -482,6 +482,11 @@ function definePartySubResourceRemove(opts: {
   arrayKey: string;
   idField: string;
   rowNoun: string;
+  /**
+   * Set for collections Capsule only returns on request, so the updated
+   * party in the result shows the rows that remain.
+   */
+  embed?: string;
 }) {
   // Computed property keys degrade TS inference, so the shape is typed
   // as a uniform string-keyed record — the runtime shape (exactly
@@ -490,17 +495,18 @@ function definePartySubResourceRemove(opts: {
   const shape: Record<string, typeof positiveId> = {
     partyId: positiveId,
     [opts.idField]: positiveId.describe(
-      `Capsule's id for the ${opts.rowNoun} row. Read it from get_party (each entry in ${opts.arrayKey} carries an id).`,
+      `Capsule's id for the ${opts.rowNoun} row. Read it from get_party${opts.embed ? ` with embed='${opts.embed}'` : ""} (each entry in ${opts.arrayKey} carries an id).`,
     ),
   };
   const schema = z.object(shape);
+  const query = opts.embed ? `?embed=${opts.embed}` : "";
 
   async function handler(input: z.infer<typeof schema>) {
     const partyId = input["partyId"] as number;
     const rowId = input[opts.idField] as number;
     return idempotentWithResult(
       () =>
-        capsulePut<{ party: unknown }>(`/parties/${partyId}`, {
+        capsulePut<{ party: unknown }>(`/parties/${partyId}${query}`, {
           party: { [opts.arrayKey]: [{ id: rowId, _delete: true }] },
         }),
       (result): Record<string, unknown> => ({
@@ -634,3 +640,98 @@ const removePartyWebsite = definePartySubResourceRemove({
 });
 export const removePartyWebsiteByIdSchema = removePartyWebsite.schema;
 export const removePartyWebsiteById = removePartyWebsite.handler;
+
+// associations ───────────────────────────────────────────────────────
+//
+// Typed links between two parties. Capsule stores each link once and
+// shows it on both parties, with from/to as stored — so direction is
+// meaningful for asymmetric types. The party being updated fills
+// whichever end is omitted. See NOTES-ON-CAPSULE-API.md §36.
+
+export const addPartyAssociationSchema = z
+  .object({
+    partyId: positiveId.describe("The party to add the association to."),
+    associationTypeId: positiveId.describe(
+      "Association type id. Discover via list_association_types.",
+    ),
+    toPartyId: positiveId
+      .optional()
+      .describe(
+        "The other party, when partyId is the FROM end (its role is the type's `fromName`). Pass exactly one of toPartyId / fromPartyId.",
+      ),
+    fromPartyId: positiveId
+      .optional()
+      .describe(
+        "The other party, when partyId is the TO end (its role is the type's `toName`). Pass exactly one of toPartyId / fromPartyId.",
+      ),
+  })
+  .superRefine((data, ctx) => {
+    if ((data.toPartyId === undefined) === (data.fromPartyId === undefined)) {
+      ctx.addIssue({
+        code: "custom",
+        path: ["toPartyId"],
+        message: "add_party_association: pass exactly one of toPartyId or fromPartyId",
+      });
+    }
+  });
+
+export async function addPartyAssociation(input: z.infer<typeof addPartyAssociationSchema>) {
+  const { partyId, associationTypeId, toPartyId, fromPartyId } = input;
+  // `definition` / `toParty` / `fromParty` are bare ids on the wire, not
+  // the `{id}` refs Capsule uses for owner, team and organisation.
+  const item: Record<string, unknown> = { definition: associationTypeId };
+  if (toPartyId !== undefined) item["toParty"] = toPartyId;
+  if (fromPartyId !== undefined) item["fromParty"] = fromPartyId;
+  return capsulePut<{ party: unknown }>(`/parties/${partyId}?embed=associations`, {
+    party: { associations: [item] },
+  });
+}
+
+const removePartyAssociation = definePartySubResourceRemove({
+  arrayKey: "associations",
+  idField: "associationId",
+  rowNoun: "association",
+  embed: "associations",
+});
+export const removePartyAssociationByIdSchema = removePartyAssociation.schema;
+export const removePartyAssociationById = removePartyAssociation.handler;
+
+// additionalJobTitles ────────────────────────────────────────────────
+
+export const addPartyAdditionalJobTitleSchema = z.object({
+  partyId: positiveId.describe("The PERSON who holds the title."),
+  title: z
+    .string()
+    .trim()
+    .min(1)
+    .describe(
+      "Job title. Titles are shared across the account and matched case-insensitively: sending a different casing of an existing title re-cases it on every contact that uses it, so reuse the existing spelling.",
+    ),
+  organisationId: positiveId.describe("The organisation where the person holds this title."),
+});
+
+export async function addPartyAdditionalJobTitle(
+  input: z.infer<typeof addPartyAdditionalJobTitleSchema>,
+) {
+  const { partyId, title, organisationId } = input;
+  const result = await capsulePut<{ party: { type?: unknown } }>(
+    `/parties/${partyId}?embed=additionalJobTitles`,
+    { party: { additionalJobTitles: [{ title, organisation: organisationId }] } },
+  );
+  // On an organisation Capsule answers 200 and stores nothing.
+  if (result.party.type === "organisation") {
+    throw new Error(
+      `add_party_additional_job_title: party ${partyId} is an organisation. Only people hold job titles; Capsule ignored the request and nothing was added.`,
+    );
+  }
+  return result;
+}
+
+const removePartyAdditionalJobTitle = definePartySubResourceRemove({
+  arrayKey: "additionalJobTitles",
+  idField: "additionalJobTitleId",
+  rowNoun: "additional-job-title",
+  embed: "additionalJobTitles",
+});
+export const removePartyAdditionalJobTitleByIdSchema = removePartyAdditionalJobTitle.schema;
+export const removePartyAdditionalJobTitleById = removePartyAdditionalJobTitle.handler;

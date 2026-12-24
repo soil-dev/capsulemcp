@@ -63,7 +63,7 @@ describe("tools/list", () => {
 
     // README advertises the exact catalogue size; keep it locked here
     // so docs drift is caught before release.
-    expect(tools.length).toBe(92);
+    expect(tools.length).toBe(97);
 
     // Reads we always expect
     for (const r of [
@@ -93,6 +93,10 @@ describe("tools/list", () => {
       "remove_party_address_by_id",
       "add_party_website",
       "remove_party_website_by_id",
+      "add_party_association",
+      "remove_party_association_by_id",
+      "add_party_additional_job_title",
+      "remove_party_additional_job_title_by_id",
       "create_opportunity",
       "delete_opportunity",
       "batch_update_project",
@@ -117,8 +121,8 @@ describe("tools/list", () => {
     const { tools } = await client.listTools();
     const names = tools.map((t) => t.name);
 
-    // README advertises 53 tools in read-only mode.
-    expect(tools.length).toBe(53);
+    // README advertises 54 tools in read-only mode.
+    expect(tools.length).toBe(54);
 
     // No write tools should appear
     const writePrefixes = [

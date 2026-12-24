@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { paginationFieldsNoDefaults } from "./shared-schemas.js";
+import { embedParam, paginationFieldsNoDefaults, TEAM_EMBEDS } from "./shared-schemas.js";
 import { capsuleGetCached, capsuleGetCachedList } from "../capsule/client.js";
 
 // Reference-data endpoints. Most accounts have a small number of each
@@ -24,13 +24,37 @@ const paginationFields = {
 
 // ── Teams ───────────────────────────────────────────────────────────────────
 
-export const listTeamsSchema = z.object({ ...paginationFields });
+// Membership is only returned with `embed=memberships`; without it each
+// row is identity only (NOTES-ON-CAPSULE-API.md §29).
+export const listTeamsSchema = z.object({
+  embed: embedParam(TEAM_EMBEDS),
+  ...paginationFields,
+});
 
 export async function listTeams(input: z.infer<typeof listTeamsSchema>) {
   return capsuleGetCachedList<{ teams: unknown[] }>("/teams", {
+    embed: input.embed,
     page: input.page ?? 1,
     perPage: input.perPage ?? 100,
   });
+}
+
+// ── Party association types ─────────────────────────────────────────────────
+//
+// The account-configured link types ("Director of" / "Directed by") that
+// give a party association its meaning. The path is not in Capsule's
+// docs; found by live probe (NOTES-ON-CAPSULE-API.md §36).
+
+export const listAssociationTypesSchema = z.object({ ...paginationFields });
+
+export async function listAssociationTypes(input: z.infer<typeof listAssociationTypesSchema>) {
+  return capsuleGetCachedList<{ partyAssociationDefinitions: unknown[] }>(
+    "/parties/associations/definitions",
+    {
+      page: input.page ?? 1,
+      perPage: input.perPage ?? 100,
+    },
+  );
 }
 
 // ── Loss reasons ────────────────────────────────────────────────────────────

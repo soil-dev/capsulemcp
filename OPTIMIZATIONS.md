@@ -17,7 +17,7 @@ not here.
 
 ### What
 
-A per-instance TTL cache (`src/capsule/cache.ts`) for 16 "dictionary"
+A per-instance TTL cache (`src/capsule/cache.ts`) for 19 "dictionary"
 endpoints that admins configure and that LLM agents repeatedly look
 up during a conversation:
 
@@ -27,6 +27,7 @@ up during a conversation:
 - `list_lost_reasons`, `list_activity_types`, `list_categories`, `list_goals`
 - `list_track_definitions`, `list_saved_filters`
 - `list_users`, `list_teams`, `list_tags`
+- `list_association_types`, `list_countries`, `list_currencies`
 - `get_site`
 
 Record-level reads (parties, opportunities, projects, tasks, entries)
@@ -580,7 +581,7 @@ Two reducers for the per-session token cost of the tool catalog:
 
 ### Why
 
-The full 92-tool catalog measures roughly **~155 KB** of `tools/list` JSON
+The full 97-tool catalog measures roughly **~155 KB** of `tools/list` JSON
 (baseline measured against the built v1.8.0 server over stdio: 155,645 bytes —
 36.9 KB top-level descriptions, 104.6 KB inputSchema, of which 65 KB
 is schema-embedded `.describe()` text). For clients that inject the
@@ -594,7 +595,7 @@ the way down for deployments that opt in.
 
 ### How to verify
 
-`tests/tier.test.ts` pins the tier counts (92 full / 26 core / 15
+`tests/tier.test.ts` pins the tier counts (97 full / 26 core / 15
 core∩read-only), the strip's validation-equivalence (including a
 nested `superRefine` surviving), and a per-tool serialized-size
 ceiling on every batch schema.

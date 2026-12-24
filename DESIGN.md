@@ -70,7 +70,7 @@ where the bytes flow; the semantics are identical.
                                       ▼
                           ┌────────────────────────┐
                           │ src/tools/*.ts         │
-                          │ (92 tools across the   │
+                          │ (97 tools across the   │
                           │  Capsule resource      │
                           │  graph — see README)   │
                           └────────────────────────┘
@@ -265,7 +265,8 @@ Most tool calls hit Capsule directly so answers stay live. The
 exception is a small set of **reference-data endpoints** (pipelines,
 boards, stages, milestones, custom-field schemas, loss reasons,
 activity types, categories, goals, teams, users, track definitions,
-saved filters, tags, and `get_site`) that get an in-process TTL
+saved filters, tags, association types, countries, currencies, and
+`get_site`) that get an in-process TTL
 cache — see L13 below for the rationale and bounds. Everything else
 (reads on parties / opportunities / projects / tasks / entries,
 all writes) is uncached on every call. So a Claude turn that hits
@@ -437,10 +438,11 @@ moves auth-code state into a shared store.
 
 ### L13. Reference-data cache is per-instance, TTL-bounded
 
-Sixteen reference-data endpoints (the dictionaries: pipelines,
+Nineteen reference-data endpoints (the dictionaries: pipelines,
 milestones, boards, stages, custom-field schemas, loss reasons,
 activity types, categories, goals, teams, users, track definitions,
-saved filters, tags, and `get_site`) are cached in a per-process
+saved filters, tags, association types, countries, currencies, and
+`get_site`) are cached in a per-process
 `Map` with a TTL. Two orthogonal knobs:
 
 - `CAPSULE_MCP_CACHE_DISABLED=1` — explicit on/off (default
@@ -455,7 +457,7 @@ Source: `src/capsule/cache.ts`.
 
 Why this is here and not just "always cache":
 
-- The 16 tools are admin-configured / user-managed-but-stable. They
+- The 19 tools are admin-configured / user-managed-but-stable. They
   routinely get called multiple times per Claude turn so the LLM can
   discover ids before each `create_*` / `update_*` / `filter_*`. A
   short TTL turns repeated lookups into one round trip per dictionary,
@@ -522,6 +524,10 @@ listed below. Specifically:
 - Additional-party links (read + write) for opportunities and projects
 - Associated projects on an opportunity
 - "Employees" of an organisation (`/parties/{id}/people`)
+- Contact associations and additional job titles (read + write), and the
+  association-type dictionary (`/parties/associations/definitions` —
+  undocumented upstream, discovered by live probe)
+- Team membership, via `embed=memberships`
 - Country and currency dictionaries (`/countries`, `/currencies`) and
   the global activity feed (`/activities` — undocumented upstream,
   discovered by live probe; see the caveat on `list_activities`)

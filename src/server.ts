@@ -42,6 +42,14 @@ import {
   addPartyWebsite,
   removePartyWebsiteByIdSchema,
   removePartyWebsiteById,
+  addPartyAssociationSchema,
+  addPartyAssociation,
+  removePartyAssociationByIdSchema,
+  removePartyAssociationById,
+  addPartyAdditionalJobTitleSchema,
+  addPartyAdditionalJobTitle,
+  removePartyAdditionalJobTitleByIdSchema,
+  removePartyAdditionalJobTitleById,
 } from "./tools/parties.js";
 
 import {
@@ -150,6 +158,8 @@ import {
 import {
   listTeamsSchema,
   listTeams,
+  listAssociationTypesSchema,
+  listAssociationTypes,
   listLostReasonsSchema,
   listLostReasons,
   listActivityTypesSchema,
@@ -348,7 +358,7 @@ export function createCapsuleMcpServer(opts?: { clientId?: string }): McpServer 
   registerTool(
     server,
     "get_party",
-    "Fetch a single party (person or organisation) by its numeric id. Returns the full record including type, name fields, emails, phones, addresses, websites, and any embedded tags or custom fields. Use embed='tags,fields' to include those in one round-trip. For batch fetches of up to 50 parties at once, use get_parties instead.",
+    "Fetch a single party (person or organisation) by its numeric id. Returns the full record including type, name fields, emails, phones, addresses, websites, and any embedded tags or custom fields. Use embed='tags,fields' to include those in one round-trip. Links to other contacts and roles at other organisations are returned only with embed='associations,additionalJobTitles'; an association's `definition` is a type id, named by list_association_types. For batch fetches of up to 50 parties at once, use get_parties instead.",
     getPartySchema,
     getParty,
   );
@@ -380,7 +390,7 @@ export function createCapsuleMcpServer(opts?: { clientId?: string }): McpServer 
   registerTool(
     server,
     "list_employees",
-    "List the people who work at a given organisation party. Returns the parties whose `organisation` field references the given partyId. Use this to answer 'who works at X?' rather than enumerating all parties.",
+    "List the people who work at a given organisation party. Returns the parties whose `organisation` field references the given partyId. Use this to answer 'who works at X?' rather than enumerating all parties. People linked to X only through an association or an additional job title are not included; for associations, read the organisation with get_party and embed='associations'.",
     listEmployeesSchema,
     listEmployees,
   );
@@ -505,6 +515,38 @@ export function createCapsuleMcpServer(opts?: { clientId?: string }): McpServer 
       "Remove one website entry from a party by its row id. Atomic and reversible — no `confirm: true` gate (re-add with add_party_website). Discover the id via get_party. Idempotent on retry: response is `{removed: true, alreadyRemoved: false, partyId, websiteId, party}` on a fresh remove or `{removed: true, alreadyRemoved: true, partyId, websiteId}` if the row was already gone.",
       removePartyWebsiteByIdSchema,
       removePartyWebsiteById,
+    );
+
+    registerTool(
+      server,
+      "add_party_association",
+      "Link two parties with a typed association, such as a person who is a director of an organisation, or two related companies. Call list_association_types first to get the type id and see which end each role belongs to. The link is stored once and shows on both parties, so add it from one side only. Use organisationId on create_party / update_party for a person's main employer instead. Capsule returns 422 if the same link already exists. Returns the updated party with its associations.",
+      addPartyAssociationSchema,
+      addPartyAssociation,
+    );
+
+    registerTool(
+      server,
+      "remove_party_association_by_id",
+      "Remove one association from a party by its row id. The link disappears from both parties; the parties themselves are untouched. Atomic and reversible — no `confirm: true` gate (re-add with add_party_association). Discover the id via get_party with embed='associations'. Idempotent on retry: response is `{removed: true, alreadyRemoved: false, partyId, associationId, party}` on a fresh remove or `{removed: true, alreadyRemoved: true, partyId, associationId}` if the row was already gone.",
+      removePartyAssociationByIdSchema,
+      removePartyAssociationById,
+    );
+
+    registerTool(
+      server,
+      "add_party_additional_job_title",
+      "Record a job title a person holds at an organisation other than their main one, e.g. a trustee or non-executive role. People only. For the main job, use jobTitle and organisationId on update_party. Returns the updated party with its additionalJobTitles.",
+      addPartyAdditionalJobTitleSchema,
+      addPartyAdditionalJobTitle,
+    );
+
+    registerTool(
+      server,
+      "remove_party_additional_job_title_by_id",
+      "Remove one additional job title from a person by its row id. Atomic and reversible — no `confirm: true` gate (re-add with add_party_additional_job_title). Discover the id via get_party with embed='additionalJobTitles'. Idempotent on retry: response is `{removed: true, alreadyRemoved: false, partyId, additionalJobTitleId, party}` on a fresh remove or `{removed: true, alreadyRemoved: true, partyId, additionalJobTitleId}` if the row was already gone.",
+      removePartyAdditionalJobTitleByIdSchema,
+      removePartyAdditionalJobTitleById,
     );
   }
 
@@ -1079,10 +1121,17 @@ export function createCapsuleMcpServer(opts?: { clientId?: string }): McpServer 
   registerTool(
     server,
     "list_teams",
-    "List all teams configured in the Capsule account. Useful as input for filter_* queries that scope by team, and for reporting. " +
-      "LIMITATION: returns team identity only (id, name, description, timestamps). Capsule's v2 API does not expose team↔user membership through any endpoint — `GET /teams/{id}/users` 404s, `embed=users` is silently ignored, and `GET /users/{id}` doesn't include a `teams` field. To find out whether a user belongs to a team, ask the user to check the team in Capsule's web UI (Settings → Teams). Do NOT update a project, opportunity or party to test membership: those are real writes to live records, not probes.",
+    "List all teams configured in the Capsule account. Useful as input for filter_* queries that scope by team, and for reporting. By default returns team identity only (id, name, description, timestamps). Pass embed='memberships' to include each team's members: every membership carries the user's id, name and username. Use that to answer 'who is in team X?' or 'which teams is Y in?', and to pick an owner and team that go together, since Capsule rejects an owner who is not in the team. Do NOT update a project, opportunity or party to test membership: those are real writes to live records, not probes.",
     listTeamsSchema,
     listTeams,
+  );
+
+  registerTool(
+    server,
+    "list_association_types",
+    "List the association types configured in the Capsule account: the kinds of link that can exist between two parties. Each has an id, `associationType` (SYMMETRIC or ASYMMETRIC), `fromName` / `toName` (the role at each end) and `fromType` / `toType` (PERSON, ORGANISATION, or null for any). Use this to interpret the `definition` id on associations returned by get_party with embed='associations'.",
+    listAssociationTypesSchema,
+    listAssociationTypes,
   );
 
   registerTool(
